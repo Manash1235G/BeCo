@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Beam and column force calculator</title>
+<meta name="claude:search" content="Calculator for forces on beams and columns with drawn sketches. Enter supports, loads and section size to get reactions, shear force, bending moment, deflection, column base forces, stresses and IS 456 checks. Looks like an engineering drawing sheet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: drawing sheet. Inputs on the left, sketches and results on the right; one column on phones. */
+:root{
+  --bg:#e9eef1;--sheet:#fbfdfe;--ink:#10283c;--mute:#54697a;--line:#c3d0d9;--grid:#e3ebf0;
+  --accent:#0b62a8;--load:#c2410c;--react:#0f766e;--shear:#6d4bc3;--moment:#b4235a;--ok:#146c43;--warn:#96590a;--bad:#b3261e;
+  --fd:'Barlow Semi Condensed','Arial Narrow',sans-serif;--fb:'IBM Plex Sans',system-ui,sans-serif;--fm:'IBM Plex Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#08192a;--sheet:#0e2439;--ink:#e3eef7;--mute:#98b0c4;--line:#2b4963;--grid:#173149;
+  --accent:#6cbcf5;--load:#ff9d6b;--react:#52d1bf;--shear:#b9a2ff;--moment:#ff86b0;--ok:#6fd69c;--warn:#f0b95c;--bad:#ff8f86}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#08192a;--sheet:#0e2439;--ink:#e3eef7;--mute:#98b0c4;--line:#2b4963;--grid:#173149;
+  --accent:#6cbcf5;--load:#ff9d6b;--react:#52d1bf;--shear:#b9a2ff;--moment:#ff86b0;--ok:#6fd69c;--warn:#f0b95c;--bad:#ff8f86}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--fb)}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--fd);margin:0;text-wrap:balance}
+h1{font-size:2rem;line-height:1.1}
+h2{font-size:1.2rem;margin-bottom:8px}
+h3{font-size:1rem;margin:14px 0 6px;color:var(--mute)}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:16px}
+header p{margin:4px 0 0;color:var(--mute)}
+.tabs{display:flex;gap:4px}
+button{font:500 14px var(--fb);color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:3px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+.tabs button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cols{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--sheet);border:1px solid var(--line);border-radius:4px;padding:14px;min-width:0;margin-bottom:16px}
+label{display:block;font-size:12.5px;color:var(--mute);min-width:0}
+input,select{width:100%;font:14px var(--fm);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:6px 8px;margin-top:2px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.f .wide{grid-column:1/-1}
+.load{border-top:1px solid var(--line);padding:10px 0}
+.load-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600}
+.load-h button{padding:2px 8px;font-size:12px}
+.adds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.check{display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--ink);font-size:13.5px}
+.check input{width:auto;margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:16px}
+.stat{background:var(--sheet);padding:10px 12px}
+.stat span{display:block;font-size:12px;color:var(--mute)}
+.stat b{font:500 1.25rem var(--fm);font-variant-numeric:tabular-nums}
+.stat small{display:block;font:12px var(--fm);color:var(--mute)}
+svg{display:block;width:100%;height:auto;font:11.5px var(--fm);overflow:visible;touch-action:pan-y}
+svg text{fill:var(--ink)}
+.read{font:13px var(--fm);color:var(--mute);min-height:1.5em;margin:4px 0 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+.scroll{overflow-x:auto}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+td.n{font-family:var(--fm);font-variant-numeric:tabular-nums}
+.steps{margin:0;padding-left:20px;font:13px/1.7 var(--fm);overflow-wrap:anywhere}
+.tag{font-weight:600}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.err{border:1px solid var(--bad);color:var(--bad);border-radius:3px;padding:10px 12px;margin-bottom:16px}
+footer{border-top:1px solid var(--line);padding-top:10px;color:var(--mute);font-size:12.5px}
+</style>
+
+<div class="wrap">
+<header>
+  <div><h1>Beam and column force calculator</h1><p>Reactions, shear, moment, deflection and column checks, with sketches to scale.</p></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tab-beam">Beam</button><button role="tab" id="tab-column">Column</button></div>
+</header>
+
+<section id="beam" class="cols">
+  <div>
+    <div class="panel">
+      <h2>Beam</h2>
+      <div class="f">
+        <label class="wide">Support type<select id="b-type">
+          <option value="ss">Simply supported</option><option value="over">Overhanging</option>
+          <option value="cant">Cantilever (fixed at left)</option><option value="prop">Propped cantilever</option>
+          <option value="fixed">Fixed at both ends</option></select></label>
+        <label class="wide">Length L (m)<input id="b-L" type="number" step="0.1" value="6"></label>
+        <label class="ov">Left support at (m)<input id="b-a" type="number" step="0.1" value="1"></label>
+        <label class="ov">Right support at (m)<input id="b-b" type="number" step="0.1" value="5"></label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Loads</h2>
+      <div id="loads"></div>
+      <div class="adds"><button data-add="point">+ Point load</button><button data-add="udl">+ UDL</button><button data-add="uvl">+ Varying load</button><button data-add="moment">+ Moment</button></div>
+      <label class="check"><input type="checkbox" id="b-self">Include self weight (25 kN/m³)</label>
+    </div>
+    <div class="panel">
+      <h2>Section</h2>
+      <div class="f">
+        <label>Width b (mm)<input id="b-b_" type="number" value="230"></label>
+        <label>Depth D (mm)<input id="b-D" type="number" value="450"></label>
+        <label class="wide">Material<select id="b-mat"><option value="20">Concrete M20</option><option value="25" selected>Concrete M25</option><option value="30">Concrete M30</option><option value="35">Concrete M35</option><option value="steel">Steel, E = 200 GPa (solid rectangle)</option></select></label>
+      </div>
+    </div>
+  </div>
+  <div style="min-width:0">
+    <div id="b-err" class="err" hidden></div>
+    <div id="b-out">
+      <div class="stats" id="b-stats"></div>
+      <div class="panel"><h2>Loading and reactions</h2><svg id="s-beam"></svg></div>
+      <div class="panel">
+        <h2>Shear force diagram (kN)</h2><svg id="s-sfd"></svg>
+        <h2 style="margin-top:14px">Bending moment diagram (kN·m)</h2><svg id="s-bmd"></svg>
+        <h2 style="margin-top:14px">Deflected shape (mm)</h2><svg id="s-def"></svg>
+        <p class="read" id="b-read">Point at any diagram to read values at that section.</p>
+        <p class="note">Moment is plotted sagging positive (upward). Deflection uses the gross, uncracked section and is exaggerated in the sketch.</p>
+      </div>
+      <div class="panel"><h2>Working</h2><ol class="steps" id="b-steps"></ol>
+        <div class="adds"><button id="send">Use a reaction as column load</button></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="column" class="cols" hidden>
+  <div>
+    <div class="panel"><h2>Loads (working, unfactored)</h2>
+      <div class="f">
+        <label class="wide">Axial load from floors above (kN)<input id="c-N" type="number" value="400"></label>
+        <label>Beam reaction on column (kN)<input id="c-R" type="number" value="65"></label>
+        <label>Its eccentricity e (mm)<input id="c-e" type="number" value="150"></label>
+        <label>Lateral force H (kN)<input id="c-H" type="number" value="10"></label>
+        <label>H acts at height (m)<input id="c-h" type="number" step="0.1" value="3"></label>
+      </div>
+    </div>
+    <div class="panel"><h2>Column</h2>
+      <div class="f">
+        <label>Width b (mm)<input id="c-b" type="number" value="300"></label>
+        <label>Depth D, in bending direction (mm)<input id="c-D" type="number" value="450"></label>
+        <label class="wide">Unsupported height (m)<input id="c-L" type="number" step="0.1" value="3.2"></label>
+        <label class="wide">End condition (IS 456, Table 28)<select id="c-k">
+          <option value="0.65">Both ends fixed (0.65 L)</option><option value="0.80">One fixed, one hinged (0.80 L)</option>
+          <option value="1.00" selected>Both ends hinged (1.00 L)</option><option value="1.20">One fixed, other sways, no rotation (1.20 L)</option>
+          <option value="1.50">One fixed, other partly restrained, sways (1.50 L)</option><option value="2.00">Fixed base, free top (2.00 L)</option></select></label>
+        <label>Concrete fck (MPa)<select id="c-fck"><option>20</option><option selected>25</option><option>30</option><option>35</option><option>40</option></select></label>
+        <label>Steel fy (MPa)<select id="c-fy"><option>250</option><option>415</option><option selected>500</option></select></label>
+        <label>Number of bars<input id="c-n" type="number" value="6" step="2"></label>
+        <label>Bar diameter (mm)<select id="c-d"><option>12</option><option selected>16</option><option>20</option><option>25</option><option>32</option></select></label>
+      </div>
+    </div>
+  </div>
+  <div style="min-width:0">
+    <div id="c-err" class="err" hidden></div>
+    <div id="c-out">
+      <div class="stats" id="c-stats"></div>
+      <div class="panel"><h2>Forces on the column</h2><svg id="s-col"></svg>
+        <p class="note">Base moment assumes the base is fixed and the top is free to move, with the H moment and eccentric moment adding. This is the severe case.</p></div>
+      <div class="panel"><h2>Cross section and base stress</h2><svg id="s-sec"></svg>
+        <p class="note">Elastic stress P/A ± M/Z on the gross concrete section. Compression is positive.</p></div>
+      <div class="panel"><h2>IS 456:2000 checks</h2><div class="scroll"><table id="c-checks"></table></div>
+        <p class="note">Load factor 1.5. Bending about one axis only.</p></div>
+      <div class="panel"><h2>Working</h2><ol class="steps" id="c-steps"></ol></div>
+    </div>
+  </div>
+</section>
+
+<footer>For study and preliminary sizing. A registered structural engineer must verify any design before construction. Soren Construction World Pvt. Ltd.</footer>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=(v,d=2)=>{const s=(+v).toFixed(d);return /^-0(\.0+)?$/.test(s)?s.slice(1):s};
+const num=id=>parseFloat($(id).value);
+let loads=[{t:'udl',w1:12,x1:0,x2:6},{t:'point',P:30,x:2}];
+let B=null;
+
+/* ---------- beam solver ---------- */
+function solveBeam(p){
+  const {L,sup,loads,EI}=p;
+  const set=[0,L,...sup.map(s=>s.x)];
+  loads.forEach(l=>{if(l.t==='dist')set.push(l.x1,l.x2);else set.push(l.x)});
+  const xs=[...new Set(set.map(v=>+v.toFixed(6)))].sort((a,b)=>a-b);
+  const at=x=>xs.indexOf(+x.toFixed(6));
+  const n=xs.length*2,K=Array.from({length:n},()=>Array(n).fill(0)),F=Array(n).fill(0);
+  for(let i=0;i<xs.length-1;i++){
+    const a=xs[i],b=xs[i+1],h=b-a;
+    const k=[[12,6*h,-12,6*h],[6*h,4*h*h,-6*h,2*h*h],[-12,-6*h,12,-6*h],[6*h,2*h*h,-6*h,4*h*h]];
+    const d=[2*i,2*i+1,2*i+2,2*i+3];
+    for(let r=0;r<4;r++)for(let c=0;c<4;c++)K[d[r]][d[c]]+=k[r][c]/(h*h*h);
+    loads.filter(l=>l.t==='dist'&&l.x1<=a+1e-6&&l.x2>=b-1e-6).forEach(l=>{
+      const w=x=>l.w1+(l.w2-l.w1)*(x-l.x1)/(l.x2-l.x1),p1=w(a),p2=w(b);
+      F[d[0]]-=h*(7*p1+3*p2)/20;F[d[1]]-=h*h*(3*p1+2*p2)/60;
+      F[d[2]]-=h*(3*p1+7*p2)/20;F[d[3]]+=h*h*(2*p1+3*p2)/60;
+    });
+  }
+  loads.forEach(l=>{if(l.t==='point')F[2*at(l.x)]-=l.P;if(l.t==='moment')F[2*at(l.x)+1]-=l.M});
+  const fix=[];sup.forEach(s=>{fix.push(2*at(s.x));if(s.fixed)fix.push(2*at(s.x)+1)});
+  const free=[...Array(n).keys()].filter(i=>!fix.includes(i));
+  const A=free.map(r=>[...free.map(c=>K[r][c]),F[r]]),m=free.length;
+  for(let c=0;c<m;c++){
+    let q=c;for(let r=c+1;r<m;r++)if(Math.abs(A[r][c])>Math.abs(A[q][c]))q=r;
+    [A[c],A[q]]=[A[q],A[c]];
+    for(let r=c+1;r<m;r++){const f=A[r][c]/A[c][c];for(let j=c;j<=m;j++)A[r][j]-=f*A[c][j]}
+  }
+  const u=Array(n).fill(0);
+  for(let r=m-1;r>=0;r--){let s=A[r][m];for(let j=r+1;j<m;j++)s-=A[r][j]*u[free[j]];u[free[r]]=s/A[r][r]}
+  const reac=sup.map(s=>{const i=2*at(s.x),R=j=>K[j].reduce((t,v,c)=>t+v*u[c],0)-F[j];
+    return {x:s.x,fixed:s.fixed,R:R(i),Mr:s.fixed?R(i+1):0}});
+  const VM=x=>{
+    let V=0,M=0;
+    reac.forEach(r=>{if(r.x<x){V+=r.R;M+=r.R*(x-r.x)-r.Mr}});
+    loads.forEach(l=>{
+      if(l.t==='point'&&l.x<x){V-=l.P;M-=l.P*(x-l.x)}
+      if(l.t==='moment'&&l.x<x)M+=l.M;
+      if(l.t==='dist'&&x>l.x1){const t=Math.min(x,l.x2)-l.x1,k=(l.w2-l.w1)/(l.x2-l.x1),W=l.w1*t+k*t*t/2;
+        V-=W;M-=(x-l.x1)*W-(l.w1*t*t/2+k*t*t*t/3)}
+    });
+    return [V,M];
+  };
+  const g=[];for(let i=0;i<=1200;i++)g.push(L*i/1200);
+  xs.forEach(x=>g.push(x-1e-7,x+1e-7));
+  const pts=g.filter(x=>x>0&&x<L).concat(1e-7,L-1e-7).sort((a,b)=>a-b).map(x=>{const [V,M]=VM(x);return{x,V,M}});
+  let s=0,y=0;pts[0].y=0;pts[0].s=0;
+  for(let i=1;i<pts.length;i++){const h=pts[i].x-pts[i-1].x,s0=s;s+=h*(pts[i].M+pts[i-1].M)/(2*EI);y+=h*(s+s0)/2;pts[i].y=y}
+  const yAt=x=>{let i=pts.findIndex(q=>q.x>=x);if(i<0)i=pts.length-1;return pts[i].y};
+  let c1=0,c2=0;
+  if(!(sup[0].fixed&&sup[0].x===0)){const a=sup[0].x,b=sup[1].x;c1=-(yAt(b)-yAt(a))/(b-a);c2=-yAt(a)-c1*a}
+  pts.forEach(q=>q.y=(q.y+c1*q.x+c2)*1000);
+  return {pts,reac,VM};
+}
+
+/* ---------- drawing helpers ---------- */
+const line=(x1,y1,x2,y2,c='var(--ink)',w=1.4,extra='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${extra}/>`;
+const text=(x,y,s,a='middle',c)=>`<text x="${x}" y="${y}" text-anchor="${a}"${c?` style="fill:${c}"`:''}>${s}</text>`;
+function arrow(x1,y1,x2,y2,c,w=1.8){
+  const a=Math.atan2(y2-y1,x2-x1),h=8,q=d=>`${x2-h*Math.cos(a+d)},${y2-h*Math.sin(a+d)}`;
+  return line(x1,y1,x2,y2,c,w)+`<polygon points="${x2},${y2} ${q(.4)} ${q(-.4)}" fill="${c}"/>`;
+}
+function curved(cx,cy,r,cw,c){
+  const P=a=>[cx+r*Math.cos(a),cy+r*Math.sin(a)],a0=cw?Math.PI*.8:Math.PI*.2,a1=cw?Math.PI*2.2:-Math.PI*1.2;
+  const s=P(a0),e=P(a1),t=a1+(cw?Math.PI/2:-Math.PI/2);
+  return `<path d="M${s} A${r} ${r} 0 1 ${cw?1:0} ${e}" fill="none" stroke="${c}" stroke-width="1.8"/>`+arrow(e[0]-Math.cos(t),e[1]-Math.sin(t),e[0]+3*Math.cos(t),e[1]+3*Math.sin(t),c);
+}
+const hatch=(x,y,len,vert,dir)=>{let s=vert?line(x,y,x,y+len,'var(--ink)',2):line(x,y,x+len,y,'var(--ink)',2);
+  for(let i=4;i<=len;i+=7)s+=vert?line(x,y+i,x+7*dir,y+i-6,'var(--ink)',1):line(x+i,y,x+i-6,y+7,'var(--ink)',1);return s};
+function setSvg(id,w,h,body){const el=$(id);el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.innerHTML=body}
+const width=id=>Math.max(280,$(id).parentElement.clientWidth-30);
+const PAD=40,X=(x,L,W)=>PAD+x/L*(W-2*PAD);
+
+function drawBeam(p,r){
+  const W=width('s-beam'),L=p.L,y=118;let s='';
+  const dists=p.loads.filter(l=>l.t==='dist'),wm=Math.max(1,...dists.map(l=>Math.max(Math.abs(l.w1),Math.abs(l.w2))));
+  dists.forEach(l=>{
+    const x1=X(l.x1,L,W),x2=X(l.x2,L,W),h=w=>w/wm*38,h1=h(l.w1),h2=h(l.w2),n=Math.max(2,Math.round((x2-x1)/24));
+    s+=`<polygon points="${x1},${y-7} ${x1},${y-7-h1} ${x2},${y-7-h2} ${x2},${y-7}" fill="var(--load)" fill-opacity=".1" stroke="var(--load)"/>`;
+    for(let i=0;i<=n;i++){const x=x1+(x2-x1)*i/n,hh=h1+(h2-h1)*i/n;if(Math.abs(hh)>9)s+=arrow(x,y-7-hh,x,y-7,'var(--load)',1)}
+    if(!l.self)s+=text((x1+x2)/2,y-13-Math.max(h1,h2,0),(l.w1===l.w2?fmt(l.w1,1):fmt(l.w1,1)+' to '+fmt(l.w2,1))+' kN/m','middle','var(--load)');
+  });
+  p.loads.filter(l=>l.t==='point').forEach((l,i)=>{const x=X(l.x,L,W),top=y-78-(i%2)*16,up=l.P<0;
+    s+=up?arrow(x,top+8,x,y-7,'var(--load)',0)+arrow(x,y-7,x,top+8,'var(--load)',2.4):arrow(x,top+8,x,y-7,'var(--load)',2.4);
+    s+=text(x,top,fmt(l.P,1)+' kN','middle','var(--load)')});
+  p.loads.filter(l=>l.t==='moment').forEach(l=>{const x=X(l.x,L,W);s+=curved(x,y,20,l.M>=0,'var(--load)')+text(x,y-28,fmt(Math.abs(l.M),1)+' kN·m','middle','var(--load)')});
+  s+=`<rect x="${PAD}" y="${y-6}" width="${W-2*PAD}" height="12" fill="var(--grid)" stroke="var(--ink)" stroke-width="1.6"/>`;
+  r.reac.forEach((q,i)=>{
+    const x=X(q.x,L,W),name=String.fromCharCode(65+i);
+    if(q.fixed){const left=q.x<L/2;s+=hatch(x,y-30,60,true,left?-1:1)}
+    else{s+=`<polygon points="${x},${y+6} ${x-10},${y+21} ${x+10},${y+21}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+      if(i===0)s+=hatch(x-14,y+21,28,false,1);else s+=`<circle cx="${x-5}" cy="${y+25}" r="3.5" fill="none" stroke="var(--ink)"/><circle cx="${x+5}" cy="${y+25}" r="3.5" fill="none" stroke="var(--ink)"/>`+line(x-14,y+29.5,x+14,y+29.5)}
+    const up=q.R>=0;
+    s+=up?arrow(x,y+72,x,y+36,'var(--react)',2.4):arrow(x,y+36,x,y+72,'var(--react)',2.4);
+    const tx=Math.min(W-52,Math.max(52,x));
+    s+=text(tx,y+87,`R${name} = ${fmt(Math.abs(q.R))} kN ${up?'↑':'↓'}`,'middle','var(--react)');
+    if(q.fixed)s+=text(tx,y+102,`M${name} = ${fmt(Math.abs(q.Mr))} kN·m ${q.Mr>=0?'↺':'↻'}`,'middle','var(--react)');
+    else s+=text(x+15,y+18,name,'start');
+  });
+  const marks=[...new Set([0,L,...r.reac.map(q=>q.x),...p.loads.filter(l=>!l.self).flatMap(l=>l.t==='dist'?[l.x1,l.x2]:[l.x])])].sort((a,b)=>a-b),dy=y+124;
+  marks.forEach(m=>s+=line(X(m,L,W),dy-5,X(m,L,W),dy+5,'var(--mute)',1));
+  for(let i=1;i<marks.length;i++){const a=X(marks[i-1],L,W),b=X(marks[i],L,W);s+=line(a,dy,b,dy,'var(--mute)',1);if(b-a>30)s+=text((a+b)/2,dy+16,fmt(marks[i]-marks[i-1])+' m','middle','var(--mute)')}
+  setSvg('s-beam',W,dy+22,s);
+}
+
+function drawGraph(id,r,L,key,color,close){
+  const W=width(id),H=170,v=r.pts.map(q=>q[key]),hi=Math.max(0,...v),lo=Math.min(0,...v),span=(hi-lo)||1;
+  const Y=a=>22+(hi-a)/span*(H-44),y0=Y(0);let s='';
+  r.reac.forEach(q=>s+=line(X(q.x,L,W),12,X(q.x,L,W),H-12,'var(--grid)',1));
+  const d=r.pts.map(q=>`${X(q.x,L,W).toFixed(1)},${Y(q[key]).toFixed(1)}`).join(' ');
+  if(close)s+=`<polygon points="${PAD},${y0} ${d} ${W-PAD},${y0}" fill="${color}" fill-opacity=".14" stroke="${color}" stroke-width="1.8"/>`;
+  else s+=`<polyline points="${d}" fill="none" stroke="${color}" stroke-width="2.4"/>`;
+  s+=line(PAD,y0,W-PAD,y0,'var(--ink)',1,close?'':'stroke-dasharray="5 4"');
+  const ext=[r.pts.reduce((a,b)=>b[key]>a[key]?b:a),r.pts.reduce((a,b)=>b[key]<a[key]?b:a)];
+  ext.forEach((q,i)=>{if(Math.abs(q[key])<span*.02)return;const x=X(q.x,L,W);
+    s+=`<circle cx="${x}" cy="${Y(q[key])}" r="3.5" fill="${color}"/>`+text(Math.min(W-30,Math.max(30,x)),Y(q[key])+(i?16:-8),fmt(q[key]))});
+  s+=`<line class="cur" x1="0" x2="0" y1="10" y2="${H-10}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  setSvg(id,W,H,s);
+}
+
+/* ---------- beam UI ---------- */
+function renderLoads(){
+  const names={point:'Point load',udl:'Uniform load (UDL)',uvl:'Varying load',moment:'Applied moment'};
+  const f={point:[['P','Load (kN, down +)'],['x','At x (m)']],udl:[['w1','w (kN/m)'],null,['x1','From (m)'],['x2','To (m)']],
+    uvl:[['w1','Start w (kN/m)'],['w2','End w (kN/m)'],['x1','From (m)'],['x2','To (m)']],moment:[['M','M (kN·m, clockwise +)'],['x','At x (m)']]};
+  $('loads').innerHTML=loads.map((l,i)=>`<div class="load"><div class="load-h">${names[l.t]}<button data-del="${i}">Remove</button></div><div class="f">${
+    f[l.t].filter(Boolean).map(([k,n])=>`<label>${n}<input id="l${i}${k}" data-i="${i}" data-k="${k}" type="number" step="0.1" value="${l[k]}"></label>`).join('')}</div></div>`).join('')||'<p class="note">No loads yet. Add one below.</p>';
+}
+
+function beam(){
+  const type=$('b-type').value,L=num('b-L'),a=num('b-a'),b=num('b-b'),bw=num('b-b_'),D=num('b-D'),mat=$('b-mat').value;
+  document.querySelectorAll('.ov').forEach(e=>e.hidden=type!=='over');
+  let err='';
+  const all=loads.map(l=>l.t==='udl'?{t:'dist',w1:l.w1,w2:l.w1,x1:l.x1,x2:l.x2}:l.t==='uvl'?{...l,t:'dist'}:{...l});
+  if(!(L>0))err='Enter a beam length greater than 0.';
+  else if(!(bw>0&&D>0))err='Enter a section width and depth greater than 0.';
+  else if(type==='over'&&!(a>=0&&b<=L&&a<b))err=`Supports must satisfy 0 ≤ left < right ≤ ${L} m.`;
+  all.forEach((l,i)=>{
+    if(err)return;
+    const vals=Object.values(l).filter(v=>typeof v==='number');
+    if(vals.some(v=>!isFinite(v)))err=`Load ${i+1} has an empty value.`;
+    else if(l.t==='dist'&&!(l.x1>=0&&l.x2<=L&&l.x1<l.x2))err=`Load ${i+1} must start before it ends and lie between 0 and ${L} m.`;
+    else if(l.t!=='dist'&&!(l.x>=0&&l.x<=L))err=`Load ${i+1} must be placed between 0 and ${L} m.`;
+  });
+  $('b-err').textContent=err;$('b-err').hidden=!err;$('b-out').hidden=!!err;
+  if(err){B=null;return}
+  const sw=25*bw*D/1e6;
+  if($('b-self').checked)all.push({t:'dist',w1:sw,w2:sw,x1:0,x2:L,self:true});
+  const E=mat==='steel'?200000:5000*Math.sqrt(+mat),I=bw*D**3/12,EI=E*1000*I*1e-12;
+  const sup={ss:[{x:0},{x:L}],over:[{x:a},{x:b}],cant:[{x:0,fixed:true}],prop:[{x:0,fixed:true},{x:L}],fixed:[{x:0,fixed:true},{x:L,fixed:true}]}[type];
+  const p={L,sup,loads:all,EI,type},r=solveBeam(p);
+  B={p,r};
+  const big=k=>r.pts.reduce((m,q)=>Math.abs(q[k])>Math.abs(m[k])?q:m);
+  const mv=big('V'),md=big('y'),sag=r.pts.reduce((m,q)=>q.M>m.M?q:m),hog=r.pts.reduce((m,q)=>q.M<m.M?q:m);
+  const stat=(n,v,s)=>`<div class="stat"><span>${n}</span><b>${v}</b><small>${s}</small></div>`;
+  $('b-stats').innerHTML=stat('Max shear force',fmt(Math.abs(mv.V))+' kN',`at x = ${fmt(mv.x)} m`)
+    +stat('Max sagging moment',fmt(Math.max(0,sag.M))+' kN·m',sag.M>.005?`at x = ${fmt(sag.x)} m`:'none')
+    +stat('Max hogging moment',fmt(Math.abs(Math.min(0,hog.M)))+' kN·m',hog.M<-.005?`at x = ${fmt(hog.x)} m`:'none')
+    +stat('Max deflection',fmt(Math.abs(md.y))+' mm',`${md.y<0?'down':'up'} at x = ${fmt(md.x)} m`);
+  drawBeam(p,r);
+  drawGraph('s-sfd',r,L,'V','var(--shear)',true);
+  drawGraph('s-bmd',r,L,'M','var(--moment)',true);
+  drawGraph('s-def',r,L,'y','var(--accent)',false);
+  const st=[];let tot=0,mom=0;const o=r.reac[0].x,parts=[];
+  all.forEach((l,i)=>{
+    let W,xc,label=l.self?'Self weight':`Load ${i+1}`;
+    if(l.t==='point'){W=l.P;xc=l.x;st.push(`${label}: ${fmt(W)} kN at x = ${fmt(xc)} m`)}
+    else if(l.t==='dist'){const h=l.x2-l.x1;W=(l.w1+l.w2)*h/2;xc=W?l.x1+h*(l.w1+2*l.w2)/(3*(l.w1+l.w2)):l.x1+h/2;
+      st.push(`${label}: resultant = (${fmt(l.w1)} + ${fmt(l.w2)})/2 × ${fmt(h)} = ${fmt(W)} kN at x = ${fmt(xc)} m`)}
+    else{mom+=l.M;st.push(`${label}: couple ${fmt(l.M)} kN·m at x = ${fmt(l.x)} m`);return}
+    tot+=W;mom+=W*(xc-o);
+  });
+  st.push(`ΣFy = 0: ${r.reac.map((q,i)=>'R'+String.fromCharCode(65+i)).join(' + ')} = total load = ${fmt(tot)} kN`);
+  if(type==='ss'||type==='over'){const s=r.reac[1].x-o;
+    st.push(`ΣM about A = 0: RB × ${fmt(s)} = ${fmt(mom)}, so RB = ${fmt(r.reac[1].R)} kN`);
+    st.push(`RA = ${fmt(tot)} − (${fmt(r.reac[1].R)}) = ${fmt(r.reac[0].R)} kN`)}
+  else if(type==='cant'){st.push(`RA = ${fmt(r.reac[0].R)} kN`,`Fixing moment MA = ΣM about A = ${fmt(mom)} kN·m`)}
+  else st.push('This beam is statically indeterminate. Reactions come from the stiffness method (constant EI):',
+    r.reac.map((q,i)=>{const c=String.fromCharCode(65+i);return `R${c} = ${fmt(q.R)} kN${q.fixed?`, M${c} = ${fmt(Math.abs(q.Mr))} kN·m`:''}`}).join('; '));
+  st.push(`E = ${fmt(E,0)} MPa, I = bD³/12 = ${I.toExponential(3)} mm⁴, EI = ${fmt(EI,0)} kN·m²`);
+  st.push(`Factored design values (× 1.5): Vu = ${fmt(1.5*Math.abs(mv.V))} kN, Mu = ${fmt(1.5*Math.max(Math.abs(sag.M),Math.abs(hog.M)))} kN·m`);
+  $('b-steps').innerHTML=st.map(s=>`<li>${s}</li>`).join('');
+}
+
+/* ---------- column ---------- */
+function column(){
+  const [N,R,e,H,h,b,D,L,k,fck,fy,n,d]=['c-N','c-R','c-e','c-H','c-h','c-b','c-D','c-L','c-k','c-fck','c-fy','c-n','c-d'].map(num);
+  let err='';
+  if([N,R,e,H,h,b,D,L,n].some(v=>!isFinite(v)))err='Fill in every column input.';
+  else if(!(b>0&&D>0&&L>0))err='Width, depth and height must be greater than 0.';
+  else if([N,R,e,H,h,n].some(v=>v<0))err='Loads, distances and bar count cannot be negative.';
+  else if(h>L)err=`H must act at or below the top of the column (${L} m).`;
+  $('c-err').textContent=err;$('c-err').hidden=!err;$('c-out').hidden=!!err;
+  if(err)return;
+  const self=25*b*D*L/1e6,Ptop=N+R,P=Ptop+self,Me=R*e/1000,Mh=H*h,M=Me+Mh;
+  const A=b*D,Z=b*D*D/6,sa=P*1000/A,sb=M*1e6/Z,smax=sa+sb,smin=sa-sb;
+  const Asc=n*Math.PI*d*d/4,pc=100*Asc/A,le=k*L*1000,sl=Math.max(le/D,le/b),short=sl<12;
+  const emx=Math.max(20,L*1000/500+D/30),emy=Math.max(20,L*1000/500+b/30),Pu=1.5*P;
+  const addx=le/D<12?0:Pu*D/1000/2000*(le/D)**2,addy=le/b<12?0:Pu*b/1000/2000*(le/b)**2;
+  const Mu=Math.max(1.5*M,Pu*emx/1000)+addx;
+  const cap=(0.4*fck*(A-Asc)+0.67*fy*Asc)/1000;
+  const axialOK=short&&emx<=0.05*D&&emy<=0.05*b&&1.5*M<=Pu*0.05*D/1000;
+  const I=Math.min(b*D**3,D*b**3)/12,E=5000*Math.sqrt(fck),Pcr=Math.PI**2*E*I/(le*le)/1000;
+  const stat=(t,v,s)=>`<div class="stat"><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
+  $('c-stats').innerHTML=stat('Axial force at base',fmt(P)+' kN',`Pu = ${fmt(Pu)} kN`)
+    +stat('Moment at base',fmt(M)+' kN·m',`1.5M = ${fmt(1.5*M)} kN·m`)
+    +stat('Shear at base',fmt(H)+' kN','equal to H')
+    +stat('Column type',short?'Short':'Slender',`le/least = ${fmt(sl)}`);
+
+  const chk=[];const row=(name,val,c,v)=>chk.push(`<tr><td>${name}</td><td class="n">${val}</td><td class="tag ${c}">${v}</td></tr>`);
+  row('Slenderness (cl. 25.1.2)',`lex/D = ${fmt(le/D)}, ley/b = ${fmt(le/b)}`,short?'ok':'warn',short?'Short column':'Slender: add moment');
+  row('Max length (cl. 25.3.1)',`L/b = ${fmt(L*1000/Math.min(b,D))} (limit 60)`,L*1000/Math.min(b,D)<=60?'ok':'bad',L*1000/Math.min(b,D)<=60?'Pass':'Fail');
+  row('Steel ratio (cl. 26.5.3.1)',`${fmt(pc)} % (0.8 to 6 %)`,pc>=0.8&&pc<=6?(pc>4?'warn':'ok'):'bad',pc<0.8?'Too little steel':pc>6?'Too much steel':pc>4?'Congested at laps':'Pass');
+  row('Minimum bars',`${n} bars of ${d} mm`,n>=4&&d>=12?'ok':'bad',n>=4&&d>=12?'Pass':'Need at least 4');
+  row('Minimum eccentricity (cl. 25.4)',`ex = ${fmt(emx,1)} mm, ey = ${fmt(emy,1)} mm`,emx<=0.05*D&&emy<=0.05*b?'ok':'warn',emx<=0.05*D&&emy<=0.05*b?'Within 0.05 D':'Design for moment');
+  if(axialOK)row('Axial capacity (cl. 39.3)',`${fmt(cap)} kN vs Pu ${fmt(Pu)} kN`,cap>=Pu?'ok':'bad',cap>=Pu?'Safe':'Unsafe: enlarge');
+  else row('Axial plus bending (cl. 39.6)',`Pu = ${fmt(Pu)} kN, Mu = ${fmt(Mu)} kN·m`,cap>=Pu?'warn':'bad',cap>=Pu?'Check SP 16 P–M chart':'Unsafe even axially');
+  $('c-checks').innerHTML='<tr><th>Check</th><th>Value</th><th>Result</th></tr>'+chk.join('');
+
+  $('c-steps').innerHTML=[
+    `Self weight = 25 × ${fmt(b/1000,3)} × ${fmt(D/1000,3)} × ${L} = ${fmt(self)} kN`,
+    `P = ${fmt(N)} + ${fmt(R)} + ${fmt(self)} = ${fmt(P)} kN`,
+    `M = R·e + H·h = ${fmt(Me)} + ${fmt(Mh)} = ${fmt(M)} kN·m`,
+    `σ = P/A ± M/Z = ${fmt(sa)} ± ${fmt(sb)} MPa`,
+    `le = ${k} × ${L} = ${fmt(le/1000)} m`,
+    `Asc = ${fmt(Asc,0)} mm², Ac = ${fmt(A-Asc,0)} mm²`,
+    `Short axial capacity = 0.4 fck Ac + 0.67 fy Asc = ${fmt(cap)} kN`,
+    `Additional slenderness moment (cl. 39.7.1): Max = ${fmt(addx)}, May = ${fmt(addy)} kN·m`,
+    `Euler buckling load π²EI/le² = ${fmt(Pcr,0)} kN (elastic, for reference)`
+  ].map(s=>`<li>${s}</li>`).join('');
+
+  /* elevation and force diagrams */
+  const W=width('s-col'),top=78,bot=358,cx=W*.24,cw=30,yh=bot-h/L*(bot-top);let s='';
+  s+=`<rect x="${cx-cw/2}" y="${top}" width="${cw}" height="${bot-top}" fill="var(--grid)" stroke="var(--ink)" stroke-width="1.6"/>`+hatch(cx-40,bot,80,false,1);
+  s+=arrow(cx,18,cx,top,'var(--load)',2.6)+text(cx-7,32,`N ${fmt(N,0)} kN`,'end','var(--load)');
+  s+=`<rect x="${cx+cw/2}" y="${top+4}" width="18" height="14" fill="none" stroke="var(--ink)"/>`+arrow(cx+cw/2+9,34,cx+cw/2+9,top+4,'var(--load)',2)+text(cx+14,28,`R ${fmt(R,0)} kN`,'start','var(--load)');
+  s+=text(cx+cw/2+22,top+16,`e ${fmt(e,0)}`,'start','var(--mute)');
+  if(H>0)s+=arrow(Math.max(6,cx-80),yh,cx-cw/2,yh,'var(--load)',2.4)+text(Math.max(6,cx-80),yh-7,`H ${fmt(H,1)} kN`,'start','var(--load)');
+  s+=arrow(cx,bot+50,cx,bot+9,'var(--react)',2.6)+text(cx+8,bot+34,`${fmt(P,1)} kN`,'start','var(--react)');
+  if(H>0)s+=arrow(cx+62,bot+15,cx+18,bot+15,'var(--react)',2);
+  if(M>0)s+=curved(cx-30,bot+28,13,false,'var(--react)')+text(cx-30,bot+58,`${fmt(M,1)} kN·m`,'middle','var(--react)');
+  s+=text(cx+cw/2+6,(top+bot)/2+40,`L ${L} m`,'start','var(--mute)');
+  const x1=W*.52,x2=W*.8,sw=W*.14;
+  s+=text(x1+sw/2,top-24,'Axial (kN)')+line(x1,top,x1,bot);
+  s+=`<polygon points="${x1},${top} ${x1+sw*Ptop/(P||1)},${top} ${x1+sw},${bot} ${x1},${bot}" fill="var(--shear)" fill-opacity=".16" stroke="var(--shear)" stroke-width="1.6"/>`;
+  s+=text(x1+sw*Ptop/(P||1),top-7,fmt(Ptop,0))+text(x1+sw,bot+16,fmt(P,0));
+  const mx=v=>x2+sw*v/(M||1);
+  s+=text(x2+sw/2,top-24,'Moment (kN·m)')+line(x2,top,x2,bot);
+  s+=`<polygon points="${x2},${top} ${mx(Me)},${top} ${mx(Me)},${yh} ${mx(M)},${bot} ${x2},${bot}" fill="var(--moment)" fill-opacity=".16" stroke="var(--moment)" stroke-width="1.6"/>`;
+  s+=text(mx(Me),top-7,fmt(Me,1))+text(mx(M),bot+16,fmt(M,1));
+  setSvg('s-col',W,bot+66,s);
+
+  /* cross section and stress */
+  const W2=width('s-sec'),box=Math.min(150,W2*.36),sc=box/Math.max(b,D),dw=D*sc,bh=b*sc,ox=(W2-dw)/2,oy=26;let t='';
+  t+=`<rect x="${ox}" y="${oy}" width="${dw}" height="${bh}" fill="var(--grid)" stroke="var(--ink)" stroke-width="1.8"/>`;
+  const cov=Math.min(48*sc,dw/4,bh/4);
+  t+=`<rect x="${ox+cov*.6}" y="${oy+cov*.6}" width="${dw-cov*1.2}" height="${bh-cov*1.2}" rx="4" fill="none" stroke="var(--accent)"/>`;
+  const count=Math.min(40,Math.floor(n)),up=Math.ceil(count/2),low=count-up;
+  [[up,oy+cov],[low,oy+bh-cov]].forEach(([m,y])=>{for(let i=0;i<m;i++)t+=`<circle cx="${ox+cov+(m>1?i*(dw-2*cov)/(m-1):(dw-2*cov)/2)}" cy="${y}" r="${Math.max(2.5,d*sc/2)}" fill="var(--ink)"/>`});
+  t+=text(ox+dw/2,oy-9,`D = ${D} mm`)+text(ox-8,oy+bh/2+4,`b = ${b}`,'end');
+  const base=oy+bh+60,u=44/(Math.max(Math.abs(smax),Math.abs(smin))||1),yl=base+smin*u,yr=base+smax*u;
+  t+=line(ox,base,ox+dw,base);
+  t+=`<polygon points="${ox},${base} ${ox},${yl} ${ox+dw},${yr} ${ox+dw},${base}" fill="var(--moment)" fill-opacity=".16" stroke="var(--moment)" stroke-width="1.6"/>`;
+  t+=text(ox-8,yl+4,fmt(smin)+' MPa','end')+text(ox+dw+8,yr+4,fmt(smax)+' MPa','start');
+  setSvg('s-sec',W2,base+66,t);
+}
+
+/* ---------- events ---------- */
+function show(tab){
+  ['beam','column'].forEach(t=>{$(t).hidden=t!==tab;$('tab-'+t).setAttribute('aria-selected',t===tab)});
+  tab==='beam'?beam():column();
+}
+['beam','column'].forEach(t=>$('tab-'+t).onclick=()=>{history.replaceState(null,'','#'+t);show(t)});
+$('beam').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.k)loads[+t.dataset.i][t.dataset.k]=parseFloat(t.value);beam()});
+$('column').addEventListener('input',column);
+$('beam').addEventListener('click',ev=>{
+  const t=ev.target,L=num('b-L')||6;
+  if(t.dataset.add){const k=t.dataset.add;
+    loads.push({point:{t:k,P:20,x:L/2},udl:{t:k,w1:10,x1:0,x2:L},uvl:{t:k,w1:0,w2:15,x1:0,x2:L},moment:{t:k,M:20,x:L/2}}[k]);renderLoads();beam()}
+  if(t.dataset.del!==undefined){loads.splice(+t.dataset.del,1);renderLoads();beam()}
+});
+let pick=0;
+$('send').onclick=()=>{if(!B)return;const q=B.r.reac[pick++%B.r.reac.length];$('c-R').value=fmt(Math.max(0,q.R));history.replaceState(null,'','#column');show('column');window.scrollTo(0,0)};
+['s-sfd','s-bmd','s-def'].forEach(id=>$(id).addEventListener('pointermove',ev=>{
+  if(!B)return;const el=$(id),rc=el.getBoundingClientRect(),W=el.viewBox.baseVal.width,L=B.p.L;
+  const x=Math.max(0,Math.min(L,((ev.clientX-rc.left)*W/rc.width-PAD)/(W-2*PAD)*L));
+  const q=B.r.pts.reduce((m,p)=>Math.abs(p.x-x)<Math.abs(m.x-x)?p:m);
+  document.querySelectorAll('.cur').forEach(c=>{c.setAttribute('x1',X(x,L,W));c.setAttribute('x2',X(x,L,W));c.setAttribute('visibility','visible')});
+  $('b-read').textContent=`x = ${fmt(x)} m | V = ${fmt(q.V)} kN | M = ${fmt(q.M)} kN·m | δ = ${fmt(q.y)} mm`;
+}));
+let rw=window.innerWidth,tm;
+window.addEventListener('resize',()=>{if(window.innerWidth===rw)return;rw=window.innerWidth;clearTimeout(tm);tm=setTimeout(()=>show($('column').hidden?'beam':'column'),120)});
+window.addEventListener('hashchange',()=>show(location.hash==='#column'?'column':'beam'));
+renderLoads();show(location.hash==='#column'?'column':'beam');
+</script>
+
+</body>
+</html>
